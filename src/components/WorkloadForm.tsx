@@ -14,11 +14,17 @@ interface Props {
   onChange: (lines: WorkloadLine[]) => void;
   onSubmit: () => void;
   error: string | null;
+  /** Fields per line id that the AI guessed; cleared once the user edits them. */
+  inferred?: Record<string, string[]>;
+  onEdited?: (lineId: string, fields: string[]) => void;
 }
 
-export default function WorkloadForm({ lines, onChange, onSubmit, error }: Props) {
-  const update = (id: string, patch: Partial<WorkloadLine>) =>
+export default function WorkloadForm({ lines, onChange, onSubmit, error, inferred = {}, onEdited }: Props) {
+  const update = (id: string, patch: Partial<WorkloadLine>) => {
     onChange(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+    onEdited?.(id, Object.keys(patch));
+  };
+  const guess = (id: string, f: string) => (inferred[id] ?? []).includes(f);
   const remove = (id: string) => onChange(lines.filter((l) => l.id !== id));
 
   return (
@@ -45,7 +51,7 @@ export default function WorkloadForm({ lines, onChange, onSubmit, error }: Props
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor={p("model")} className="mb-1 block text-sm">Current provider and model</label>
+                <label htmlFor={p("model")} className="mb-1 block text-sm">Current provider and model{guess(line.id, "modelId") && <Badge />}</label>
                 <select id={p("model")} className={field} value={line.modelId}
                   onChange={(e) => update(line.id, { modelId: e.target.value })}>
                   {PROVIDERS.map((prov) => (
@@ -58,17 +64,17 @@ export default function WorkloadForm({ lines, onChange, onSubmit, error }: Props
                 </select>
               </div>
 
-              <NumberField id={p("req")} label="Requests per month" value={line.requestsPerMonth}
+              <NumberField id={p("req")} guess={guess(line.id, "requestsPerMonth")} label="Requests per month" value={line.requestsPerMonth}
                 onChange={(v) => update(line.id, { requestsPerMonth: v })} min={0} />
               <div className="hidden sm:block" />
-              <NumberField id={p("in")} label="Average input tokens per request" value={line.inputTokens}
+              <NumberField id={p("in")} guess={guess(line.id, "inputTokens")} label="Average input tokens per request" value={line.inputTokens}
                 onChange={(v) => update(line.id, { inputTokens: v })} min={0}
                 hint="Prompt + context you send. About 4 characters per token." />
-              <NumberField id={p("out")} label="Average output tokens per request" value={line.outputTokens}
+              <NumberField id={p("out")} guess={guess(line.id, "outputTokens")} label="Average output tokens per request" value={line.outputTokens}
                 onChange={(v) => update(line.id, { outputTokens: v })} min={0} />
 
               <div>
-                <label htmlFor={p("task")} className="mb-1 block text-sm">Task type</label>
+                <label htmlFor={p("task")} className="mb-1 block text-sm">Task type{guess(line.id, "task") && <Badge />}</label>
                 <select id={p("task")} className={field} value={line.task}
                   onChange={(e) => update(line.id, { task: e.target.value as TaskType })}>
                   {TASK_TYPES.map((t) => (
@@ -77,7 +83,7 @@ export default function WorkloadForm({ lines, onChange, onSubmit, error }: Props
                 </select>
               </div>
               <div>
-                <label htmlFor={p("quality")} className="mb-1 block text-sm">Quality requirement</label>
+                <label htmlFor={p("quality")} className="mb-1 block text-sm">Quality requirement{guess(line.id, "quality") && <Badge />}</label>
                 <select id={p("quality")} className={field} value={line.quality}
                   onChange={(e) => update(line.id, { quality: e.target.value as QualityRequirement })}>
                   {(Object.keys(QUALITY_LABELS) as QualityRequirement[]).map((q) => (
@@ -86,10 +92,10 @@ export default function WorkloadForm({ lines, onChange, onSubmit, error }: Props
                 </select>
               </div>
 
-              <PercentField id={p("prefix")} label="Input that is a repeated prefix (%)" value={line.cachedPrefixShare}
+              <PercentField id={p("prefix")} guess={guess(line.id, "cachedPrefixShare")} label="Input that is a repeated prefix (%)" value={line.cachedPrefixShare}
                 onChange={(v) => update(line.id, { cachedPrefixShare: v })}
                 hint="System prompt or shared context sent every time. Needed for caching savings." />
-              <PercentField id={p("batch")} label="Requests that can wait up to 24 hours (%)" value={line.batchableShare}
+              <PercentField id={p("batch")} guess={guess(line.id, "batchableShare")} label="Requests that can wait up to 24 hours (%)" value={line.batchableShare}
                 onChange={(v) => update(line.id, { batchableShare: v })}
                 hint="Nightly jobs, backfills. Needed for batch savings." />
             </div>
@@ -125,12 +131,20 @@ export default function WorkloadForm({ lines, onChange, onSubmit, error }: Props
   );
 }
 
+function Badge() {
+  return (
+    <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+      AI estimate: please check
+    </span>
+  );
+}
+
 function NumberField(props: {
-  id: string; label: string; value: number; min: number; hint?: string; onChange: (v: number) => void;
+  id: string; guess?: boolean; label: string; value: number; min: number; hint?: string; onChange: (v: number) => void;
 }) {
   return (
     <div>
-      <label htmlFor={props.id} className="mb-1 block text-sm">{props.label}</label>
+      <label htmlFor={props.id} className="mb-1 block text-sm">{props.label}{props.guess && <Badge />}</label>
       <input id={props.id} type="number" inputMode="numeric" min={props.min} className={field}
         value={Number.isFinite(props.value) ? props.value : ""}
         aria-describedby={props.hint ? `${props.id}-hint` : undefined}
@@ -141,11 +155,11 @@ function NumberField(props: {
 }
 
 function PercentField(props: {
-  id: string; label: string; value: number; hint?: string; onChange: (v: number) => void;
+  id: string; guess?: boolean; label: string; value: number; hint?: string; onChange: (v: number) => void;
 }) {
   return (
     <div>
-      <label htmlFor={props.id} className="mb-1 block text-sm">{props.label}</label>
+      <label htmlFor={props.id} className="mb-1 block text-sm">{props.label}{props.guess && <Badge />}</label>
       <input id={props.id} type="number" inputMode="numeric" min={0} max={100} className={field}
         value={Math.round(props.value * 100)}
         aria-describedby={props.hint ? `${props.id}-hint` : undefined}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { analyzeWorkload, type WorkloadReport } from "@/lib/engine";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import { DEFAULT_LINES, lineProblems, sanitizeLines, STORAGE_KEY } from "@/lib/workload-form";
+import IntakeBox, { type IntakeSuccess } from "./IntakeBox";
 import Results from "./Results";
 import WorkloadForm from "./WorkloadForm";
 
@@ -11,6 +12,17 @@ export default function Calculator() {
   const [lines, setLines] = usePersistentState(STORAGE_KEY, DEFAULT_LINES, sanitizeLines);
   const [report, setReport] = useState<WorkloadReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inferred, setInferred] = useState<Record<string, string[]>>({});
+
+  function applyIntake(r: IntakeSuccess) {
+    setLines(r.lines);
+    setInferred(r.inferred);
+    setReport(null); // nothing is calculated until the user has reviewed the extracted values
+    setError(null);
+  }
+  function clearInferred(lineId: string, fields: string[]) {
+    setInferred((prev) => (prev[lineId] ? { ...prev, [lineId]: prev[lineId].filter((f) => !fields.includes(f)) } : prev));
+  }
 
   function calculate() {
     const problem = lines.flatMap(lineProblems)[0];
@@ -30,7 +42,11 @@ export default function Calculator() {
 
   return (
     <div className="space-y-12">
-      <WorkloadForm lines={lines} onChange={setLines} onSubmit={calculate} error={error} />
+      <div>
+        <IntakeBox onResult={applyIntake} />
+        <WorkloadForm lines={lines} onChange={setLines} onSubmit={calculate} error={error}
+          inferred={inferred} onEdited={clearInferred} />
+      </div>
       {report && <Results report={report} />}
     </div>
   );

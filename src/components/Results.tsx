@@ -49,6 +49,13 @@ function Headline({ report }: { report: WorkloadReport }) {
 }
 
 function VerdictBanner({ report }: { report: WorkloadReport }) {
+  const huge = report.currentMonthly > 0 && report.monthlySavings / report.currentMonthly > 0.9;
+  const caution = huge ? (
+    <p role="note" className="mt-3 rounded border border-amber-600/60 bg-amber-500/10 p-3 text-sm">
+      <strong>Sanity check:</strong> savings above 90% are possible, but they depend on a much cheaper model being good enough
+      for your task. Run a sample of real requests through the recommended model before switching.
+    </p>
+  ) : null;
   if (report.verdict === "meterline") {
     return (
       <section className="rounded-lg border-2 border-emerald-600 bg-emerald-600/10 p-5">
@@ -57,6 +64,7 @@ function VerdictBanner({ report }: { report: WorkloadReport }) {
           Teams at this size usually capture the model and caching savings themselves, then use Meterline&apos;s committed
           capacity and routing gateway to lock in the rest without re-engineering.
         </p>
+        {caution}
       </section>
     );
   }
@@ -71,7 +79,7 @@ function VerdictBanner({ report }: { report: WorkloadReport }) {
       </section>
     );
   }
-  return null;
+  return caution;
 }
 
 function LineCard({ r }: { r: LineReport }) {

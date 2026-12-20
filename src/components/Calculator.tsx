@@ -1,16 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { analyzeWorkload, type WorkloadReport } from "@/lib/engine";
+import { analyzeWorkload, type WorkloadLine, type WorkloadReport } from "@/lib/engine";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import { DEFAULT_LINES, lineProblems, sanitizeLines, STORAGE_KEY } from "@/lib/workload-form";
 import IntakeBox, { type IntakeSuccess } from "./IntakeBox";
 import Results from "./Results";
+import SavePanel from "./SavePanel";
 import WorkloadForm from "./WorkloadForm";
 
 export default function Calculator() {
   const [lines, setLines] = usePersistentState(STORAGE_KEY, DEFAULT_LINES, sanitizeLines);
   const [report, setReport] = useState<WorkloadReport | null>(null);
+  const [reportLines, setReportLines] = useState<WorkloadLine[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [inferred, setInferred] = useState<Record<string, string[]>>({});
 
@@ -33,6 +35,7 @@ export default function Calculator() {
     }
     try {
       setReport(analyzeWorkload(lines));
+      setReportLines(lines); // what was calculated is what gets saved, even if the form is edited afterwards
       setError(null);
     } catch (e) {
       setReport(null);
@@ -47,7 +50,12 @@ export default function Calculator() {
         <WorkloadForm lines={lines} onChange={setLines} onSubmit={calculate} error={error}
           inferred={inferred} onEdited={clearInferred} />
       </div>
-      {report && <Results report={report} />}
+      {report && (
+        <>
+          <Results report={report} />
+          <SavePanel lines={reportLines} verdict={report.verdict} />
+        </>
+      )}
     </div>
   );
 }

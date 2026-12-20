@@ -1,6 +1,6 @@
 # Tests (work in progress)
 
-Run everything: `npm test` (Vitest). Files: `tests/engine.test.ts`, `tests/workload-form.test.ts`, `tests/intake.test.ts`.
+Run everything: `npm test` (Vitest). Files in `tests/`: engine, workload-form, intake, reports.
 
 Cost engine (15 tests):
 1. computes current monthly cost from published per-token prices
@@ -39,3 +39,15 @@ LLM output validation and abuse protection (11 tests, `tests/intake.test.ts`):
 28. rate limiter blocks after 8 calls per IP and recovers after the window
 29. daily spend cap blocks at the limit and resets on the next UTC day
 30. worst-case cost of one call stays tiny
+
+Shareable reports, lead form and storage safety (10 tests, `tests/reports.test.ts`):
+31. public report drops free-text labels (company names) but keeps the numbers
+32. stripping does not mutate the original report
+33. report ids are unique, URL-safe and match the validator (500 generated)
+34. lead form accepts a normal submission and normalises the email
+35. empty email means "share link only"; malformed emails rejected
+36. field lengths capped; unknown spend bands rejected
+37. honeypot value is preserved so bots can be detected
+38. HTML is escaped in the report email
+39. malformed report ids never trigger a network request
+40. storage not configured returns null instead of crashing

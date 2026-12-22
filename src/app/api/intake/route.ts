@@ -1,60 +1,61 @@
-import { analyzeWorkload } from "@/lib/engine";
-import { createRateLimiter } from "@/lib/intake/limits";
-import { ContactSchema } from "@/lib/reports/contact";
-import { sendReportEmail } from "@/lib/reports/email";
-import { newReportId } from "@/lib/reports/id";
-import { toPublicReport } from "@/lib/reports/public";
-import { insertLead, insertReport, storageConfigured } from "@/lib/reports/store";
-import { siteUrl } from "@/lib/site";
-import { lineProblems, sanitizeLines } from "@/lib/workload-form";
+import { parseIntake } from "@/lib/intake/parse";
+import { createRateLimiter, createSpendCap, INTAKE_MAX_OUTPUT_TOKENS, worstCaseCallCostUsd } from "@/lib/intake/limits";
+import { SYSTEM_PROMPT } from "@/lib/intake/prompt";
+import { MAX_INPUT_CHARS } from "@/lib/intake/schema";
 
-const limiter = createRateLimiter(6, 60 * 60 * 1000); // 6 saves per IP per hour
-const fail = (code: string, status: number) => Response.json({ ok: false, code }, { status });
+
+
+const limiter = createRateLimiter(8, 60 * 60 * 1000); // 8 calls per IP per hour
+const cap = createSpendCap(Number(process.env.INTAKE_DAILY_CAP_USD ?? 1)); // USD per UTC day
+const MODEL = process.env.INTAKE_MODEL ?? "claude-haiku-5-5";
+
+type Code = "bad_request" | "too_long" | "rate_limited" | "cap_reached" | "disabled" | "upstream_error" | "not_json" | "invalid_output" | "empty";
+const fail = (code: Code, status: number) => Response.json({ ok: false, code }, { status });
 
 function clientIp(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
 }
 
 export async function POST(req: Request) {
-  if (!storageConfigured()) return fail("disabled", 503);
-  if (Number(req.headers.get("content-length") ?? 0) > 40_000) return fail("too_large", 413);
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return fail("disabled", 503);
 
-  let body: { lines?: unknown; contact?: unknown };
+  if (Number(req.headers.get("content-length") ?? 0) > 8_000) return fail("too_long", 413);
+  let text = "";
   try {
-    body = (await req.json()) as typeof body;
+    const body = (await req.json()) as { text?: unknown };
+    text = typeof body.text === "string" ? body.text.trim() : "";
   } catch {
     return fail("bad_request", 400);
   }
-
-  const contact = ContactSchema.safeParse(body.contact ?? {});
-  if (!contact.success) return fail("bad_contact", 400);
-  // Honeypot: pretend it worked so bots learn nothing, but store nothing.
-  if (contact.data.website) return Response.json({ ok: true, id: "ignored", url: siteUrl(), emailSent: false });
-
-  const lines = sanitizeLines(body.lines);
-  if (!lines || lines.flatMap(lineProblems).length > 0) return fail("bad_lines", 400);
+  if (!text) return fail("bad_request", 400);
+  if (text.length > MAX_INPUT_CHARS) return fail("too_long", 413);
 
   if (!limiter.allow(clientIp(req))) return fail("rate_limited", 429);
+  if (!cap.reserve(worstCaseCallCostUsd(text.length))) return fail("cap_reached", 503);
 
-  // Never trust numbers from the browser: recompute from the lines with the deterministic engine.
-  const report = toPublicReport(analyzeWorkload(lines));
-  const id = newReportId();
+  let reply = "";
   try {
-    await insertReport(id, report);
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: INTAKE_MAX_OUTPUT_TOKENS,
+        temperature: 0,
+        system: SYSTEM_PROMPT,
+        messages: [{ role: "user", content: text }],
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return fail("upstream_error", 502);
+    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+    reply = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
   } catch {
-    return fail("storage_error", 502);
+    return fail("upstream_error", 504); // timeout or network failure
   }
 
-  const url = `${siteUrl()}/r/${id}`;
-  let emailSent = false;
-  const email = contact.data.email;
-  if (email) {
-    try {
-      await insertLead(id, { ...contact.data, email });
-      emailSent = await sendReportEmail(email, url, report);
-    } catch {
-      // The report exists and the link works; losing the lead row is better than failing the visitor.
-    }
-  }
-  return Response.json({ ok: true, id, url, emailSent });
+  const parsed = parseIntake(reply);
+  if (!parsed.ok) return fail(parsed.reason, 422);
+  return Response.json({ ok: true, lines: parsed.lines, inferred: parsed.inferred });
 }

@@ -1,9 +1,8 @@
 import type { WorkloadReport } from "../engine";
+import { usd } from "../../components/format";
 
 export const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
-const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 export function buildReportEmail(url: string, report: WorkloadReport): { subject: string; html: string; text: string } {
   const subject = `Your LLM cost report: save about ${usd(report.annualSavings)} a year`;

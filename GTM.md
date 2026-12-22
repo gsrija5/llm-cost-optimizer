@@ -26,3 +26,6 @@ Meterline sells API capacity and runs a routing gateway. It could invite its exi
 - 20 completed estimates
 - 5 shared or emailed reports
 - 1 call request from a high-spend user
+
+## How I will learn
+Each week I will check which channel brought completed estimates, ask users what confused them, and spend more time on the channel that brought the most relevant people.

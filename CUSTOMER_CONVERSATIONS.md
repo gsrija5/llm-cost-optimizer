@@ -14,7 +14,7 @@
 - "Concerns about output quality, accuracy, response speed, reliability, and compatibility with my existing code would stop me from switching to a cheaper model."
 - "I would test a cheaper model on my own requests and compare its accuracy, response quality, and speed before switching."
 
-**Most surprising thing:** [your own words]
+**Most surprising thing:** 
 
 **What it changed in my product:** No change yet. The results page already warns users to test large savings on real requests.
 
@@ -31,6 +31,6 @@
 - "I would test the cheaper model using the same prompts and compare its accuracy, response quality, speed, and consistency with my current model."
 - "I wouldn't trust it if it recommends cheaper models without considering accuracy, privacy, and reliability."
 
-**Most surprising thing:** [your own words]
+**Most surprising thing:**
 
 **What it changed in my product:** No change yet. The tool compares price and quality tier, but it does not test accuracy or speed, or assess privacy.

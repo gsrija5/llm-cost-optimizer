@@ -1,5 +1,5 @@
 /** Layout for the 1200x630 share image. Uses only the CSS subset that next/og supports. */
-const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+import { usd } from "../components/format";
 
 export function OgCard({ annual, current, optimised }: { annual?: number; current?: number; optimised?: number }) {
   const hasNumbers = annual !== undefined && current !== undefined && optimised !== undefined;

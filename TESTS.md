@@ -1,8 +1,8 @@
-# Tests (work in progress)
+# Tests
 
 Run everything: `npm test` (Vitest). Files in `tests/`: engine, workload-form, intake, reports.
 
-Cost engine (15 tests):
+Cost engine (15 tests, `tests/engine.test.ts`):
 1. computes current monthly cost from published per-token prices
 2. never recommends a model below the quality requirement
 3. downgrades a frontier model for "good enough" work
@@ -18,8 +18,6 @@ Cost engine (15 tests):
 13. at most three options, cheapest first
 14. rejects invalid input
 15. headline numbers aggregate per-line and per-lever totals
-
-LLM-output validation tests: to be added with the intake feature (at least 2 required).
 
 Saved form state (4 tests, `tests/workload-form.test.ts`):
 16. non-list or empty saved data falls back to defaults

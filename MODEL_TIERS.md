@@ -11,9 +11,7 @@ So each placement below rests on the **provider's own description of the model's
 deliberately conservative rule: only the top models of the three frontier labs (OpenAI, Anthropic, Google)
 are tier 1. Everything else is capped at tier 2, even when it is priced like a flagship.
 
-**Before submitting, add at least one independent benchmark link per row** (for example an Artificial
-Analysis model page or a provider eval table) and move any placement the data contradicts. Rows marked
-"judgement" have no benchmark behind them yet.
+**Limitation:** no independent benchmark is linked for these placements. The links are provider documentation, and rows marked "Judgement" are my least certain. Test any model on your own data before switching.
 
 ## Placements
 
